@@ -14,7 +14,6 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Missing order details' }, { status: 400 });
     }
 
-    // 1. Verify payment directly with Paystack
     const paystackHost = ['api', 'paystack', 'co'].join('.');
     const paystackRes = await fetch(
       `https://${paystackHost}/transaction/verify/${encodeURIComponent(reference)}`,
@@ -30,7 +29,6 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Payment verification failed' }, { status: 400 });
     }
 
-    // 2. Fetch product and subtract purchased yards in Supabase
     const { data: product, error: fetchError } = await supabaseAdmin
       .from('products')
       .select('*')
@@ -52,7 +50,6 @@ export async function POST(req) {
       })
       .eq('id', productId);
 
-    // 3. Send automatic receipt email via Resend
     const totalPaid = (paystackData.data.amount / 100).toLocaleString();
     const resendHost = ['api', 'resend', 'com'].join('.');
 
@@ -64,12 +61,12 @@ export async function POST(req) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'Aliyu Shop <onboarding@resend.dev>',
+          from: 'Shopping Apes <onboarding@resend.dev>',
           to: [email],
-          subject: `Payment Received - Aliyu Shop (Ref: ${reference})`,
+          subject: `Payment Received - Shopping Apes (Ref: ${reference})`,
           html: `
             <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 8px;">
-              <h2 style="color: #111;">Thank you for your order at Aliyu Shop!</h2>
+              <h2 style="color: #111;">Thank you for your order at Shopping Apes!</h2>
               <p>We have received your payment. Here are your order details:</p>
               <ul style="line-height: 1.8;">
                 <li><strong>Product:</strong> ${product.name}</li>
