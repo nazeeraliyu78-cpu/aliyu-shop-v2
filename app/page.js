@@ -130,7 +130,7 @@ export default function Storefront() {
                 SA
               </span>
               <h1 style={{ margin: 0, fontSize: '19px', fontWeight: '800', letterSpacing: '-0.4px' }}>
-                Shopping Apes
+                Shop The A 
               </h1>
             </div>
 
