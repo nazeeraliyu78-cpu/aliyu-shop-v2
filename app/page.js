@@ -115,7 +115,7 @@ export default function Storefront() {
       <div style={{ maxWidth: '800px', margin: '0 auto', padding: '20px' }}>
         <header style={{ background: headerBg, color: '#fff', padding: '20px', borderRadius: '10px', border: darkMode ? '1px solid #27272a' : 'none' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ margin: 0, fontSize: '24px' }}>Aliyu Shop</h1>
+            <h1 style={{ margin: 0, fontSize: '24px' }}>Shopping Apes</h1>
             <button
               type="button"
               onClick={() => setDarkMode((prev) => !prev)}
