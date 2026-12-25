@@ -1,7 +1,7 @@
 import Script from 'next/script';
 
 export const metadata = {
-  title: 'Shopping Apes',
+  title: 'Shop The A',
   description: 'Order directly from WhatsApp',
 };
 
