@@ -341,3 +341,88 @@ export default function Storefront() {
                   >
                     <span style={{ fontSize: horizontalView ? '11px' : '13px', fontWeight: '700' }}>Yards:</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <button
+                        type="button"
+                        onClick={() => updateYards(item.id, selectedYards - 1, item.stock_quantity)}
+                        style={{
+                          width: horizontalView ? '24px' : '30px',
+                          height: horizontalView ? '24px' : '30px',
+                          borderRadius: '4px',
+                          border: `1px solid ${btnBorder}`,
+                          background: btnBg,
+                          color: textPrimary,
+                          fontWeight: 'bold',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        -
+                      </button>
+                      <input
+                        type="number"
+                        min="1"
+                        max={item.stock_quantity}
+                        value={selectedYards}
+                        onChange={(e) => updateYards(item.id, e.target.value, item.stock_quantity)}
+                        style={{
+                          width: horizontalView ? '32px' : '44px',
+                          textAlign: 'center',
+                          fontWeight: 'bold',
+                          fontSize: horizontalView ? '12px' : '14px',
+                          padding: '2px',
+                          borderRadius: '4px',
+                          border: `1px solid ${btnBorder}`,
+                          background: btnBg,
+                          color: textPrimary,
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => updateYards(item.id, selectedYards + 1, item.stock_quantity)}
+                        style={{
+                          width: horizontalView ? '24px' : '30px',
+                          height: horizontalView ? '24px' : '30px',
+                          borderRadius: '4px',
+                          border: `1px solid ${btnBorder}`,
+                          background: btnBg,
+                          color: textPrimary,
+                          fontWeight: 'bold',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => handlePay(item)}
+                    disabled={processing}
+                    style={{
+                      width: '100%',
+                      padding: horizontalView ? '8px 6px' : '12px',
+                      background: '#fb7701',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '999px',
+                      cursor: 'pointer',
+                      fontWeight: '800',
+                      fontSize: horizontalView ? '12px' : '15px',
+                    }}
+                  >
+                    Buy {selectedYards}yd — ₦{totalPrice.toLocaleString()}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {filteredProducts.length === 0 && (
+          <div style={{ textAlign: 'center', padding: '40px 20px', color: textSecondary }}>
+            No fabrics found matching "{searchQuery}".
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
