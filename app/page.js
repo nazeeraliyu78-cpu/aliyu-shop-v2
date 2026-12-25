@@ -10,9 +10,11 @@ const supabase = createClient(
 export default function Storefront() {
   const [products, setProducts] = useState([]);
   const [email, setEmail] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [quantities, setQuantities] = useState({});
   const [processing, setProcessing] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  const [horizontalView, setHorizontalView] = useState(true);
 
   async function loadProducts() {
     const { data } = await supabase
@@ -99,130 +101,243 @@ export default function Storefront() {
     handler.openIframe();
   };
 
-  const pageBg = darkMode ? '#09090b' : '#f4f4f9';
+  const filteredProducts = products.filter(
+    (item) =>
+      item.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.description?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const pageBg = darkMode ? '#09090b' : '#f5f5f5';
   const cardBg = darkMode ? '#18181b' : '#ffffff';
-  const cardBorder = darkMode ? '#27272a' : '#eeeeee';
+  const cardBorder = darkMode ? '#27272a' : '#ebebeb';
   const textPrimary = darkMode ? '#f4f4f5' : '#111111';
   const textSecondary = darkMode ? '#a1a1aa' : '#666666';
-  const controlBg = darkMode ? '#27272a' : '#f8fafc';
+  const controlBg = darkMode ? '#27272a' : '#f7f7f7';
   const btnBg = darkMode ? '#3f3f46' : '#ffffff';
-  const btnBorder = darkMode ? '#52525b' : '#cccccc';
-  const headerBg = darkMode ? '#18181b' : '#111111';
+  const btnBorder = darkMode ? '#52525b' : '#d4d4d8';
+  const headerBg = darkMode ? '#18181b' : '#ffffff';
   const inputBg = darkMode ? '#27272a' : '#ffffff';
-
+  const promoBg = darkMode ? '#052e16' : '#f0fdf4';
+  const promoText = darkMode ? '#4ade80' : '#15803d';
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: pageBg, color: textPrimary, transition: 'all 0.2s', fontFamily: 'sans-serif' }}>
-      <div style={{ maxWidth: '800px', margin: '0 auto', padding: '20px' }}>
-        <header style={{ background: headerBg, color: '#fff', padding: '20px', borderRadius: '10px', border: darkMode ? '1px solid #27272a' : 'none' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ margin: 0, fontSize: '24px' }}>Shopping Apes</h1>
-            <button
-              type="button"
-              onClick={() => setDarkMode((prev) => !prev)}
-              style={{
-                padding: '8px 14px',
-                borderRadius: '20px',
-                border: '1px solid rgba(255,255,255,0.25)',
-                background: darkMode ? '#f4f4f5' : '#27272a',
-                color: darkMode ? '#111111' : '#ffffff',
-                fontWeight: 'bold',
-                fontSize: '13px',
-                cursor: 'pointer',
-              }}
-            >
-              {darkMode ? '☀️ Light Mode' : '🌙 Dark Mode'}
-            </button>
+    <div style={{ minHeight: '100vh', backgroundColor: pageBg, color: textPrimary, transition: 'all 0.2s', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
+      <div style={{ position: 'sticky', top: 0, zIndex: 20, backgroundColor: headerBg, borderBottom: `1px solid ${cardBorder}`, padding: '10px 12px' }}>
+        <div style={{ maxWidth: '900px', margin: '0 auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ background: '#fb7701', color: '#fff', fontWeight: '900', padding: '4px 8px', borderRadius: '6px', fontSize: '14px', letterSpacing: '-0.5px' }}>
+                SA
+              </span>
+              <h1 style={{ margin: 0, fontSize: '19px', fontWeight: '800', letterSpacing: '-0.4px' }}>
+                Shopping Apes
+              </h1>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => setHorizontalView((prev) => !prev)}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '20px',
+                  border: `1px solid ${btnBorder}`,
+                  background: controlBg,
+                  color: textPrimary,
+                  fontWeight: '700',
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}
+              >
+                {horizontalView ? '▤ Vertical' : '⊞ Horizontal'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDarkMode((prev) => !prev)}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '20px',
+                  border: `1px solid ${btnBorder}`,
+                  background: darkMode ? '#f4f4f5' : '#18181b',
+                  color: darkMode ? '#111111' : '#ffffff',
+                  fontWeight: '700',
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                {darkMode ? '☀️ Light' : '🌙 Dark'}
+              </button>
+            </div>
           </div>
-          <p style={{ margin: '8px 0 15px', color: '#ccc', fontSize: '14px' }}>
-            Select your fabric and number of yards below to pay securely
-          </p>
+
+          <div style={{ display: 'flex', alignItems: 'center', border: `2px solid ${darkMode ? '#fb7701' : '#111111'}`, borderRadius: '999px', padding: '2px 2px 2px 14px', backgroundColor: inputBg, marginBottom: '8px' }}>
+            <input
+              type="text"
+              placeholder="Search fabrics (e.g. Mash, Lace, Silk)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                flex: 1,
+                border: 'none',
+                outline: 'none',
+                background: 'transparent',
+                color: textPrimary,
+                fontSize: '14px',
+              }}
+            />
+            <span style={{ background: darkMode ? '#fb7701' : '#111111', color: '#fff', borderRadius: '999px', padding: '6px 14px', fontSize: '13px', fontWeight: 'bold' }}>
+              🔍
+            </span>
+          </div>
+
           <input
             type="email"
-            placeholder="Enter your email for payment receipt..."
+            placeholder="📧 Enter email for instant payment receipt..."
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             style={{
-              padding: '12px',
+              padding: '8px 12px',
               width: '100%',
-              maxWidth: '340px',
-              borderRadius: '6px',
-              border: darkMode ? '1px solid #3f3f46' : 'none',
-              backgroundColor: inputBg,
+              borderRadius: '8px',
+              border: `1px solid ${btnBorder}`,
+              backgroundColor: controlBg,
               color: textPrimary,
-              fontSize: '15px',
+              fontSize: '13px',
               boxSizing: 'border-box',
             }}
           />
-        </header>
+        </div>
+      </div>
 
+      <div style={{ backgroundColor: promoBg, color: promoText, padding: '7px 12px', fontSize: '12px', fontWeight: '600', borderBottom: `1px solid ${cardBorder}` }}>
+        <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', justifyContent: 'space-around', flexWrap: 'wrap', gap: '8px' }}>
+          <span>✓ Cut to exact yards</span>
+          <span>✓ Secure Paystack checkout</span>
+          <span>✓ Instant email receipt</span>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: '900px', margin: '0 auto', padding: '10px' }}>
         {processing && (
-          <div style={{ background: darkMode ? '#422006' : '#fef9c3', color: darkMode ? '#fde047' : '#854d0e', padding: '12px', borderRadius: '6px', marginTop: '15px', fontWeight: 'bold' }}>
+          <div style={{ background: darkMode ? '#422006' : '#fef9c3', color: darkMode ? '#fde047' : '#854d0e', padding: '12px', borderRadius: '8px', marginBottom: '12px', fontWeight: 'bold', fontSize: '13px' }}>
             Confirming your order and sending email receipt...
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px', marginTop: '20px' }}>
-          {products.map((item) => {
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: horizontalView ? 'repeat(2, minmax(0, 1fr))' : '1fr',
+            gap: horizontalView ? '8px' : '14px',
+          }}
+        >
+          {filteredProducts.map((item) => {
             const selectedYards = quantities[item.id] || 1;
             const pricePerYard = Number(item.price_per_yard) || 0;
             const totalPrice = pricePerYard * selectedYards;
+            const isLowStock = item.stock_quantity <= 10;
 
             return (
-              <div key={item.id} style={{ background: cardBg, padding: '16px', borderRadius: '10px', boxShadow: darkMode ? 'none' : '0 2px 8px rgba(0,0,0,0.08)', border: `1px solid ${cardBorder}` }}>
-                {item.image_url && (
-                  <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '160px', objectFit: 'cover', borderRadius: '6px' }} />
-                )}
-                <h3 style={{ margin: '10px 0 4px', color: textPrimary }}>{item.name}</h3>
-                {item.description && (
-                  <p style={{ color: textSecondary, fontSize: '14px', margin: '0 0 8px' }}>{item.description}</p>
-                )}
-                <p style={{ color: '#22c55e', fontSize: '13px', fontWeight: 'bold', margin: '0 0 6px' }}>
-                  Available: {item.stock_quantity} yard(s) left
-                </p>
-                <p style={{ color: textPrimary, fontSize: '15px', margin: '0 0 12px' }}>
-                  Price per yard: <strong>₦{pricePerYard.toLocaleString()}</strong>
-                </p>
+              <div
+                key={item.id}
+                style={{
+                  background: cardBg,
+                  borderRadius: '8px',
+                  overflow: 'hidden',
+                  border: `1px solid ${cardBorder}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  {item.image_url && (
+                    <div style={{ position: 'relative', width: '100%', height: horizontalView ? '170px' : '240px', backgroundColor: controlBg }}>
+                      <img
+                        src={item.image_url}
+                        alt={item.name}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                      <span
+                        style={{
+                          position: 'absolute',
+                          bottom: '6px',
+                          left: '6px',
+                          background: 'rgba(0,0,0,0.72)',
+                          color: '#fff',
+                          fontSize: '10px',
+                          fontWeight: '700',
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                        }}
+                      >
+                        {item.stock_quantity} yds left
+                      </span>
+                    </div>
+                  )}
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', background: controlBg, padding: '8px', borderRadius: '6px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 'bold' }}>Yards:</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => updateYards(item.id, selectedYards - 1, item.stock_quantity)}
-                      style={{ width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}
+                  <div style={{ padding: horizontalView ? '8px' : '14px' }}>
+                    <h3
+                      style={{
+                        margin: '0 0 4px',
+                        color: textPrimary,
+                        fontSize: horizontalView ? '13px' : '17px',
+                        fontWeight: '600',
+                        whiteSpace: horizontalView ? 'nowrap' : 'normal',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
                     >
-                      -
-                    </button>
-                    <input
-                      type="number"
-                      min="1"
-                      max={item.stock_quantity}
-                      value={selectedYards}
-                      onChange={(e) => updateYards(item.id, e.target.value, item.stock_quantity)}
-                      style={{ width: '48px', textAlign: 'center', fontWeight: 'bold', padding: '4px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => updateYards(item.id, selectedYards + 1, item.stock_quantity)}
-                      style={{ width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}
-                    >
-                      +
-                    </button>
+                      {item.name}
+                    </h3>
+
+                    {item.description && (
+                      <p
+                        style={{
+                          color: textSecondary,
+                          fontSize: horizontalView ? '11px' : '13px',
+                          margin: '0 0 6px',
+                          whiteSpace: horizontalView ? 'nowrap' : 'normal',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.description}
+                      </p>
+                    )}
+
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                      <span style={{ color: textPrimary, fontSize: horizontalView ? '16px' : '20px', fontWeight: '900' }}>
+                        ₦{pricePerYard.toLocaleString()}
+                      </span>
+                      <span style={{ color: textSecondary, fontSize: '11px' }}>/ yard</span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                      <span style={{ color: '#fb7701', fontSize: '11px', fontWeight: '800' }}>
+                        {isLowStock ? `🔥 ONLY ${item.stock_quantity} LEFT` : `✓ In Stock (${item.stock_quantity} yds)`}
+                      </span>
+                      <span style={{ background: '#7c3aed', color: '#fff', fontSize: '9px', fontWeight: '700', padding: '1px 5px', borderRadius: '3px' }}>
+                        Top Fabric
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <button
-                  onClick={() => handlePay(item)}
-                  disabled={processing}
-                  style={{ width: '100%', padding: '12px', background: '#0ba4db', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px' }}
-                >
-                  Buy {selectedYards} Yard{selectedYards > 1 ? 's' : ''} — ₦{totalPrice.toLocaleString()}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
+                <div style={{ padding: horizontalView ? '0 8px 8px' : '0 14px 14px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: '8px',
+                      background: controlBg,
+                      padding: horizontalView ? '4px 6px' : '6px 10px',
+                      borderRadius: '6px',
+                    }}
+                  >
+                    <span style={{ fontSize: horizontalView ? '11px' : '13px', fontWeight: '700' }}>Yards:</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
