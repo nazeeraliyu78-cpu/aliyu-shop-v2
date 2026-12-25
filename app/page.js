@@ -43,7 +43,7 @@ export default function Storefront() {
     loadProducts();
   }, []);
 
-  const updateYards = (productId, newQty, maxStock) => {
+  const updateQty = (productId, newQty, maxStock) => {
     const validQty = Math.max(1, Math.min(Number(newQty) || 1, maxStock));
     setQuantities((prev) => ({ ...prev, [productId]: validQty }));
   };
@@ -58,9 +58,9 @@ export default function Storefront() {
       return;
     }
 
-    const selectedYards = quantities[product.id] || 1;
-    const pricePerYard = Number(product.price_per_yard) || 0;
-    const totalAmount = pricePerYard * selectedYards;
+    const selectedQty = quantities[product.id] || 1;
+    const pricePerItem = Number(product.price_per_yard) || 0;
+    const totalAmount = pricePerItem * selectedQty;
 
     const handler = window.PaystackPop.setup({
       key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY,
@@ -70,7 +70,7 @@ export default function Storefront() {
       metadata: {
         custom_fields: [
           { display_name: 'Product', variable_name: 'product', value: product.name },
-          { display_name: 'Yards', variable_name: 'yards', value: String(selectedYards) },
+          { display_name: 'Quantity', variable_name: 'quantity', value: String(selectedQty) },
         ],
       },
       callback: function (response) {
@@ -81,7 +81,7 @@ export default function Storefront() {
           body: JSON.stringify({
             reference: response.reference,
             productId: product.id,
-            yards: selectedYards,
+            yards: selectedQty,
             email: email,
           }),
         })
@@ -119,6 +119,7 @@ export default function Storefront() {
   const inputBg = darkMode ? '#27272a' : '#ffffff';
   const promoBg = darkMode ? '#052e16' : '#f0fdf4';
   const promoText = darkMode ? '#4ade80' : '#15803d';
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: pageBg, color: textPrimary, transition: 'all 0.2s', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 20, backgroundColor: headerBg, borderBottom: `1px solid ${cardBorder}`, padding: '10px 12px' }}>
@@ -176,7 +177,7 @@ export default function Storefront() {
           <div style={{ display: 'flex', alignItems: 'center', border: `2px solid ${darkMode ? '#fb7701' : '#111111'}`, borderRadius: '999px', padding: '2px 2px 2px 14px', backgroundColor: inputBg, marginBottom: '8px' }}>
             <input
               type="text"
-              placeholder="Search fabrics (e.g. Mash, Lace, Silk)..."
+              placeholder="Search Abayas, Kimonos, Veils..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
@@ -214,7 +215,7 @@ export default function Storefront() {
 
       <div style={{ backgroundColor: promoBg, color: promoText, padding: '7px 12px', fontSize: '12px', fontWeight: '600', borderBottom: `1px solid ${cardBorder}` }}>
         <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', justifyContent: 'space-around', flexWrap: 'wrap', gap: '8px' }}>
-          <span>✓ Cut to exact yards</span>
+          <span>✓ Premium quality Abayas</span>
           <span>✓ Secure Paystack checkout</span>
           <span>✓ Instant email receipt</span>
         </div>
@@ -234,10 +235,11 @@ export default function Storefront() {
             gap: horizontalView ? '8px' : '14px',
           }}
         >
+
           {filteredProducts.map((item) => {
-            const selectedYards = quantities[item.id] || 1;
-            const pricePerYard = Number(item.price_per_yard) || 0;
-            const totalPrice = pricePerYard * selectedYards;
+            const selectedQty = quantities[item.id] || 1;
+            const pricePerItem = Number(item.price_per_yard) || 0;
+            const totalPrice = pricePerItem * selectedQty;
             const isLowStock = item.stock_quantity <= 10;
 
             return (
@@ -274,7 +276,7 @@ export default function Storefront() {
                           borderRadius: '4px',
                         }}
                       >
-                        {item.stock_quantity} yds left
+                        {item.stock_quantity} left
                       </span>
                     </div>
                   )}
@@ -311,17 +313,17 @@ export default function Storefront() {
 
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '4px', flexWrap: 'wrap' }}>
                       <span style={{ color: textPrimary, fontSize: horizontalView ? '16px' : '20px', fontWeight: '900' }}>
-                        ₦{pricePerYard.toLocaleString()}
+                        ₦{pricePerItem.toLocaleString()}
                       </span>
-                      <span style={{ color: textSecondary, fontSize: '11px' }}>/ yard</span>
+                      <span style={{ color: textSecondary, fontSize: '11px' }}>/ 1</span>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginBottom: '8px' }}>
                       <span style={{ color: '#fb7701', fontSize: '11px', fontWeight: '800' }}>
-                        {isLowStock ? `🔥 ONLY ${item.stock_quantity} LEFT` : `✓ In Stock (${item.stock_quantity} yds)`}
+                        {isLowStock ? `🔥 ONLY ${item.stock_quantity} LEFT` : `✓ In Stock (${item.stock_quantity})`}
                       </span>
                       <span style={{ background: '#7c3aed', color: '#fff', fontSize: '9px', fontWeight: '700', padding: '1px 5px', borderRadius: '3px' }}>
-                        Top Fabric
+                        Top Pick
                       </span>
                     </div>
                   </div>
@@ -339,11 +341,11 @@ export default function Storefront() {
                       borderRadius: '6px',
                     }}
                   >
-                    <span style={{ fontSize: horizontalView ? '11px' : '13px', fontWeight: '700' }}>Yards:</span>
+                    <span style={{ fontSize: horizontalView ? '11px' : '13px', fontWeight: '700' }}>Qty:</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <button
                         type="button"
-                        onClick={() => updateYards(item.id, selectedYards - 1, item.stock_quantity)}
+                        onClick={() => updateQty(item.id, selectedQty - 1, item.stock_quantity)}
                         style={{
                           width: horizontalView ? '24px' : '30px',
                           height: horizontalView ? '24px' : '30px',
@@ -361,8 +363,8 @@ export default function Storefront() {
                         type="number"
                         min="1"
                         max={item.stock_quantity}
-                        value={selectedYards}
-                        onChange={(e) => updateYards(item.id, e.target.value, item.stock_quantity)}
+                        value={selectedQty}
+                        onChange={(e) => updateQty(item.id, e.target.value, item.stock_quantity)}
                         style={{
                           width: horizontalView ? '32px' : '44px',
                           textAlign: 'center',
@@ -377,7 +379,7 @@ export default function Storefront() {
                       />
                       <button
                         type="button"
-                        onClick={() => updateYards(item.id, selectedYards + 1, item.stock_quantity)}
+                        onClick={() => updateQty(item.id, selectedQty + 1, item.stock_quantity)}
                         style={{
                           width: horizontalView ? '24px' : '30px',
                           height: horizontalView ? '24px' : '30px',
@@ -409,7 +411,7 @@ export default function Storefront() {
                       fontSize: horizontalView ? '12px' : '15px',
                     }}
                   >
-                    Buy {selectedYards}yd — ₦{totalPrice.toLocaleString()}
+                    Buy {selectedQty} — ₦{totalPrice.toLocaleString()}
                   </button>
                 </div>
               </div>
@@ -419,10 +421,12 @@ export default function Storefront() {
 
         {filteredProducts.length === 0 && (
           <div style={{ textAlign: 'center', padding: '40px 20px', color: textSecondary }}>
-            No fabrics found matching "{searchQuery}".
+            No items found matching "{searchQuery}".
           </div>
         )}
       </div>
     </div>
   );
 }
+
+
