@@ -12,6 +12,7 @@ export default function Storefront() {
   const [email, setEmail] = useState('');
   const [quantities, setQuantities] = useState({});
   const [processing, setProcessing] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
 
   async function loadProducts() {
     const { data } = await supabase
@@ -84,9 +85,7 @@ export default function Storefront() {
         })
           .then((res) => res.json())
           .then(() => {
-            alert(
-              `Payment successful! Receipt sent to ${email}. Reference: ${response.reference}`
-            );
+            alert(`Payment successful! Receipt sent to ${email}. Reference: ${response.reference}`);
             loadProducts();
           })
           .catch(() => {
@@ -100,88 +99,129 @@ export default function Storefront() {
     handler.openIframe();
   };
 
+  const pageBg = darkMode ? '#09090b' : '#f4f4f9';
+  const cardBg = darkMode ? '#18181b' : '#ffffff';
+  const cardBorder = darkMode ? '#27272a' : '#eeeeee';
+  const textPrimary = darkMode ? '#f4f4f5' : '#111111';
+  const textSecondary = darkMode ? '#a1a1aa' : '#666666';
+  const controlBg = darkMode ? '#27272a' : '#f8fafc';
+  const btnBg = darkMode ? '#3f3f46' : '#ffffff';
+  const btnBorder = darkMode ? '#52525b' : '#cccccc';
+  const headerBg = darkMode ? '#18181b' : '#111111';
+  const inputBg = darkMode ? '#27272a' : '#ffffff';
+
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', padding: '20px', fontFamily: 'sans-serif' }}>
-      <header style={{ background: '#111', color: '#fff', padding: '20px', borderRadius: '8px' }}>
-        <h1 style={{ margin: 0 }}>Aliyu Shop</h1>
-        <p style={{ margin: '5px 0 15px', color: '#ccc' }}>
-          Select your fabric and number of yards below to pay securely
-        </p>
-        <input
-          type="email"
-          placeholder="Enter your email for payment receipt..."
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          style={{ padding: '12px', width: '100%', maxWidth: '340px', borderRadius: '6px', border: 'none', fontSize: '15px' }}
-        />
-      </header>
+    <div style={{ minHeight: '100vh', backgroundColor: pageBg, color: textPrimary, transition: 'all 0.2s', fontFamily: 'sans-serif' }}>
+      <div style={{ maxWidth: '800px', margin: '0 auto', padding: '20px' }}>
+        <header style={{ background: headerBg, color: '#fff', padding: '20px', borderRadius: '10px', border: darkMode ? '1px solid #27272a' : 'none' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+            <h1 style={{ margin: 0, fontSize: '24px' }}>Aliyu Shop</h1>
+            <button
+              type="button"
+              onClick={() => setDarkMode((prev) => !prev)}
+              style={{
+                padding: '8px 14px',
+                borderRadius: '20px',
+                border: '1px solid rgba(255,255,255,0.25)',
+                background: darkMode ? '#f4f4f5' : '#27272a',
+                color: darkMode ? '#111111' : '#ffffff',
+                fontWeight: 'bold',
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              {darkMode ? '☀️ Light Mode' : '🌙 Dark Mode'}
+            </button>
+          </div>
+          <p style={{ margin: '8px 0 15px', color: '#ccc', fontSize: '14px' }}>
+            Select your fabric and number of yards below to pay securely
+          </p>
+          <input
+            type="email"
+            placeholder="Enter your email for payment receipt..."
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            style={{
+              padding: '12px',
+              width: '100%',
+              maxWidth: '340px',
+              borderRadius: '6px',
+              border: darkMode ? '1px solid #3f3f46' : 'none',
+              backgroundColor: inputBg,
+              color: textPrimary,
+              fontSize: '15px',
+              boxSizing: 'border-box',
+            }}
+          />
+        </header>
 
-      {processing && (
-        <div style={{ background: '#fef9c3', color: '#854d0e', padding: '12px', borderRadius: '6px', marginTop: '15px', fontWeight: 'bold' }}>
-          Confirming your order and sending email receipt...
-        </div>
-      )}
+        {processing && (
+          <div style={{ background: darkMode ? '#422006' : '#fef9c3', color: darkMode ? '#fde047' : '#854d0e', padding: '12px', borderRadius: '6px', marginTop: '15px', fontWeight: 'bold' }}>
+            Confirming your order and sending email receipt...
+          </div>
+        )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px', marginTop: '20px' }}>
-        {products.map((item) => {
-          const selectedYards = quantities[item.id] || 1;
-          const pricePerYard = Number(item.price_per_yard) || 0;
-          const totalPrice = pricePerYard * selectedYards;
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px', marginTop: '20px' }}>
+          {products.map((item) => {
+            const selectedYards = quantities[item.id] || 1;
+            const pricePerYard = Number(item.price_per_yard) || 0;
+            const totalPrice = pricePerYard * selectedYards;
 
-          return (
-            <div key={item.id} style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', border: '1px solid #eee' }}>
-              {item.image_url && (
-                <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '160px', objectFit: 'cover', borderRadius: '6px' }} />
-              )}
-              <h3 style={{ margin: '10px 0 4px' }}>{item.name}</h3>
-              {item.description && (
-                <p style={{ color: '#666', fontSize: '14px', margin: '0 0 8px' }}>{item.description}</p>
-              )}
-              <p style={{ color: '#16a34a', fontSize: '13px', fontWeight: 'bold', margin: '0 0 6px' }}>
-                Available: {item.stock_quantity} yard(s) left
-              </p>
-              <p style={{ color: '#333', fontSize: '15px', margin: '0 0 12px' }}>
-                Price per yard: <strong>₦{pricePerYard.toLocaleString()}</strong>
-              </p>
+            return (
+              <div key={item.id} style={{ background: cardBg, padding: '16px', borderRadius: '10px', boxShadow: darkMode ? 'none' : '0 2px 8px rgba(0,0,0,0.08)', border: `1px solid ${cardBorder}` }}>
+                {item.image_url && (
+                  <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '160px', objectFit: 'cover', borderRadius: '6px' }} />
+                )}
+                <h3 style={{ margin: '10px 0 4px', color: textPrimary }}>{item.name}</h3>
+                {item.description && (
+                  <p style={{ color: textSecondary, fontSize: '14px', margin: '0 0 8px' }}>{item.description}</p>
+                )}
+                <p style={{ color: '#22c55e', fontSize: '13px', fontWeight: 'bold', margin: '0 0 6px' }}>
+                  Available: {item.stock_quantity} yard(s) left
+                </p>
+                <p style={{ color: textPrimary, fontSize: '15px', margin: '0 0 12px' }}>
+                  Price per yard: <strong>₦{pricePerYard.toLocaleString()}</strong>
+                </p>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', background: '#f8fafc', padding: '8px', borderRadius: '6px' }}>
-                <span style={{ fontSize: '14px', fontWeight: 'bold' }}>Yards:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => updateYards(item.id, selectedYards - 1, item.stock_quantity)}
-                    style={{ width: '32px', height: '32px', borderRadius: '4px', border: '1px solid #ccc', background: '#fff', fontWeight: 'bold', cursor: 'pointer' }}
-                  >
-                    -
-                  </button>
-                  <input
-                    type="number"
-                    min="1"
-                    max={item.stock_quantity}
-                    value={selectedYards}
-                    onChange={(e) => updateYards(item.id, e.target.value, item.stock_quantity)}
-                    style={{ width: '48px', textAlign: 'center', fontWeight: 'bold', padding: '4px', borderRadius: '4px', border: '1px solid #ccc' }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => updateYards(item.id, selectedYards + 1, item.stock_quantity)}
-                    style={{ width: '32px', height: '32px', borderRadius: '4px', border: '1px solid #ccc', background: '#fff', fontWeight: 'bold', cursor: 'pointer' }}
-                  >
-                    +
-                  </button>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', background: controlBg, padding: '8px', borderRadius: '6px' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 'bold' }}>Yards:</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={() => updateYards(item.id, selectedYards - 1, item.stock_quantity)}
+                      style={{ width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      min="1"
+                      max={item.stock_quantity}
+                      value={selectedYards}
+                      onChange={(e) => updateYards(item.id, e.target.value, item.stock_quantity)}
+                      style={{ width: '48px', textAlign: 'center', fontWeight: 'bold', padding: '4px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateYards(item.id, selectedYards + 1, item.stock_quantity)}
+                      style={{ width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <button
-                onClick={() => handlePay(item)}
-                disabled={processing}
-                style={{ width: '100%', padding: '12px', background: '#0ba4db', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px' }}
-              >
-                Buy {selectedYards} Yard{selectedYards > 1 ? 's' : ''} — ₦{totalPrice.toLocaleString()}
-              </button>
-            </div>
-          );
-        })}
+                <button
+                  onClick={() => handlePay(item)}
+                  disabled={processing}
+                  style={{ width: '100%', padding: '12px', background: '#0ba4db', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px' }}
+                >
+                  Buy {selectedYards} Yard{selectedYards > 1 ? 's' : ''} — ₦{totalPrice.toLocaleString()}
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
