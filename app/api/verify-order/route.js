@@ -61,12 +61,12 @@ export async function POST(req) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'Shopping Apes <onboarding@resend.dev>',
+          from: 'Shop The A <onboarding@resend.dev>',
           to: [email],
-          subject: `Payment Received - Shopping Apes (Ref: ${reference})`,
+          subject: `Payment Received - Shop The A (Ref: ${reference})`,
           html: `
             <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 8px;">
-              <h2 style="color: #111;">Thank you for your order at Shopping Apes!</h2>
+              <h2 style="color: #111;">Thank you for your order at Shop The A!</h2>
               <p>We have received your payment. Here are your order details:</p>
               <ul style="line-height: 1.8;">
                 <li><strong>Product:</strong> ${product.name}</li>
