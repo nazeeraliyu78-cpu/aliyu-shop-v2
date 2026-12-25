@@ -33,7 +33,7 @@ export async function POST(request) {
         to: customerPhone,
         type: 'text',
         text: {
-          body: `Welcome to Aliyu Shop! 👋\n\nBrowse our latest products, check prices, and order instantly here:\n${shopUrl}`,
+          body: `Welcome to Shopping Apes! 👋\n\nBrowse our latest products, check prices, and order instantly here:\n${shopUrl}`,
         },
       }),
     });
