@@ -16,6 +16,7 @@ export default function Storefront() {
   const [quantities, setQuantities] = useState({});
   const [processing, setProcessing] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
 
   async function loadProducts() {
     const { data } = await supabase
@@ -141,62 +142,49 @@ export default function Storefront() {
     boxSizing: 'border-box',
   };
 
+  const toggleBtnStyle = {
+    padding: '8px 12px',
+    borderRadius: '20px',
+    border: '1px solid rgba(255,255,255,0.25)',
+    background: darkMode ? '#f4f4f5' : '#27272a',
+    color: darkMode ? '#111111' : '#ffffff',
+    fontWeight: 'bold',
+    fontSize: '12px',
+    cursor: 'pointer',
+  };
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: pageBg, color: textPrimary, transition: 'all 0.2s', fontFamily: 'sans-serif' }}>
       <div style={{ maxWidth: '800px', margin: '0 auto', padding: '20px' }}>
         <header style={{ background: headerBg, color: '#fff', padding: '20px', borderRadius: '10px', border: darkMode ? '1px solid #27272a' : 'none' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h1 style={{ margin: 0, fontSize: '24px' }}>Aliyu Shop</h1>
-            <button
-              type="button"
-              onClick={() => setDarkMode((prev) => !prev)}
-              style={{
-                padding: '8px 14px',
-                borderRadius: '20px',
-                border: '1px solid rgba(255,255,255,0.25)',
-                background: darkMode ? '#f4f4f5' : '#27272a',
-                color: darkMode ? '#111111' : '#ffffff',
-                fontWeight: 'bold',
-                fontSize: '13px',
-                cursor: 'pointer',
-              }}
-            >
-              {darkMode ? 'Light Mode' : 'Dark Mode'}
-            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))}
+                style={toggleBtnStyle}
+              >
+                {viewMode === 'grid' ? '☰ List View' : '⊞ Grid View'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDarkMode((prev) => !prev)}
+                style={toggleBtnStyle}
+              >
+                {darkMode ? 'Light' : 'Dark'}
+              </button>
+            </div>
           </div>
           <p style={{ margin: '8px 0 15px', color: '#ccc', fontSize: '14px' }}>
             Enter your delivery details below, then select your fabric and yards to pay securely
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
-            <input
-              type="text"
-              placeholder="Full Name (e.g., Amina Yusuf)"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              style={inputStyle}
-            />
-            <input
-              type="email"
-              placeholder="Email address (for receipt)"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={inputStyle}
-            />
-            <input
-              type="tel"
-              placeholder="Phone / WhatsApp (e.g., 0803...)"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              style={inputStyle}
-            />
-            <input
-              type="text"
-              placeholder="Delivery Address (Area, City, State)"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              style={inputStyle}
-            />
+            <input type="text" placeholder="Full Name (e.g., Amina Yusuf)" value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={inputStyle} />
+            <input type="email" placeholder="Email address (for receipt)" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+            <input type="tel" placeholder="Phone / WhatsApp (e.g., 0803...)" value={phone} onChange={(e) => setPhone(e.target.value)} style={inputStyle} />
+            <input type="text" placeholder="Delivery Address (Area, City, State)" value={address} onChange={(e) => setAddress(e.target.value)} style={inputStyle} />
           </div>
         </header>
 
@@ -206,63 +194,72 @@ export default function Storefront() {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px', marginTop: '20px' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: viewMode === 'grid' ? 'repeat(auto-fill, minmax(240px, 1fr))' : '1fr',
+            gap: '16px',
+            marginTop: '20px',
+          }}
+        >
           {products.map((item) => {
             const selectedYards = quantities[item.id] || 1;
             const pricePerYard = Number(item.price_per_yard) || 0;
             const totalPrice = pricePerYard * selectedYards;
+            const isList = viewMode === 'list';
 
             return (
-              <div key={item.id} style={{ background: cardBg, padding: '16px', borderRadius: '10px', boxShadow: darkMode ? 'none' : '0 2px 8px rgba(0,0,0,0.08)', border: `1px solid ${cardBorder}` }}>
+              <div
+                key={item.id}
+                style={{
+                  background: cardBg,
+                  padding: '16px',
+                  borderRadius: '10px',
+                  boxShadow: darkMode ? 'none' : '0 2px 8px rgba(0,0,0,0.08)',
+                  border: `1px solid ${cardBorder}`,
+                  display: isList ? 'flex' : 'block',
+                  gap: isList ? '16px' : '0',
+                  alignItems: isList ? 'center' : 'stretch',
+                }}
+              >
                 {item.image_url && (
-                  <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '160px', objectFit: 'cover', borderRadius: '6px' }} />
+                  <img
+                    src={item.image_url}
+                    alt={item.name}
+                    style={{
+                      width: isList ? '120px' : '100%',
+                      height: isList ? '120px' : '160px',
+                      objectFit: 'cover',
+                      borderRadius: '6px',
+                      flexShrink: 0,
+                    }}
+                  />
                 )}
-                <h3 style={{ margin: '10px 0 4px', color: textPrimary }}>{item.name}</h3>
-                {item.description && (
-                  <p style={{ color: textSecondary, fontSize: '14px', margin: '0 0 8px' }}>{item.description}</p>
-                )}
-                <p style={{ color: '#22c55e', fontSize: '13px', fontWeight: 'bold', margin: '0 0 6px' }}>
-                  Available: {item.stock_quantity} yard(s) left
-                </p>
-                <p style={{ color: textPrimary, fontSize: '15px', margin: '0 0 12px' }}>
-                  Price per yard: <strong>N{pricePerYard.toLocaleString()}</strong>
-                </p>
+                <div style={{ flex: 1 }}>
+                  <h3 style={{ margin: isList ? '0 0 4px' : '10px 0 4px', color: textPrimary }}>{item.name}</h3>
+                  {item.description && (
+                    <p style={{ color: textSecondary, fontSize: '14px', margin: '0 0 8px' }}>{item.description}</p>
+                  )}
+                  <p style={{ color: '#22c55e', fontSize: '13px', fontWeight: 'bold', margin: '0 0 6px' }}>
+                    Available: {item.stock_quantity} yard(s) left
+                  </p>
+                  <p style={{ color: textPrimary, fontSize: '15px', margin: '0 0 12px' }}>
+                    Price per yard: <strong>N{pricePerYard.toLocaleString()}</strong>
+                  </p>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', background: controlBg, padding: '8px', borderRadius: '6px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 'bold' }}>Yards:</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => updateYards(item.id, selectedYards - 1, item.stock_quantity)}
-                      style={{ width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}
-                    >
-                      -
-                    </button>
-                    <input
-                      type="number"
-                      min="1"
-                      max={item.stock_quantity}
-                      value={selectedYards}
-                      onChange={(e) => updateYards(item.id, e.target.value, item.stock_quantity)}
-                      style={{ width: '48px', textAlign: 'center', fontWeight: 'bold', padding: '4px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => updateYards(item.id, selectedYards + 1, item.stock_quantity)}
-                      style={{ width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}
-                    >
-                      +
-                    </button>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', background: controlBg, padding: '8px', borderRadius: '6px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 'bold' }}>Yards:</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button type="button" onClick={() => updateYards(item.id, selectedYards - 1, item.stock_quantity)} style={{ width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}>-</button>
+                      <input type="number" min="1" max={item.stock_quantity} value={selectedYards} onChange={(e) => updateYards(item.id, e.target.value, item.stock_quantity)} style={{ width: '48px', textAlign: 'center', fontWeight: 'bold', padding: '4px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary }} />
+                      <button type="button" onClick={() => updateYards(item.id, selectedYards + 1, item.stock_quantity)} style={{ width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}>+</button>
+                    </div>
                   </div>
-                </div>
 
-                <button
-                  onClick={() => handlePay(item)}
-                  disabled={processing}
-                  style={{ width: '100%', padding: '12px', background: '#0ba4db', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px' }}
-                >
-                  Buy {selectedYards} Yard{selectedYards > 1 ? 's' : ''} - N{totalPrice.toLocaleString()}
-                </button>
+                  <button onClick={() => handlePay(item)} disabled={processing} style={{ width: '100%', padding: '12px', background: '#0ba4db', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px' }}>
+                    Buy {selectedYards} Yard{selectedYards > 1 ? 's' : ''} - N{totalPrice.toLocaleString()}
+                  </button>
+                </div>
               </div>
             );
           })}
