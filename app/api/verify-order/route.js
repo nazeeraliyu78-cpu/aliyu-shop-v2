@@ -34,11 +34,12 @@ export async function POST(req) {
     if (!paystackData.status || paystackData.data.status !== 'success') {
       return NextResponse.json({ error: 'Payment verification failed' }, { status: 400 });
     }
-    const totalPaidNaira = paystackData.data.amount / 100;
-    const summaryLines = [];
 
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
+    const totalPaidNaira = paystackData.data.amount / 100;
+    let expectedTotal = 0;
+    const validatedItems = [];
+
+    for (const item of items) {
       const { data: product } = await supabaseAdmin
         .from('products')
         .select('*')
@@ -47,9 +48,21 @@ export async function POST(req) {
 
       if (!product) continue;
 
-      const qty = Number(item.yards) || 1;
+      const qty = Math.max(1, Number(item.yards) || 1);
       const color = item.color || 'Default';
-      const itemRef = items.length > 1 ? `${reference}-${i + 1}` : reference;
+      expectedTotal += (Number(product.price_per_yard) || 0) * qty;
+      validatedItems.push({ product, qty, color });
+    }
+
+    if (validatedItems.length === 0 || totalPaidNaira < expectedTotal) {
+      return NextResponse.json({ error: 'Payment amount mismatch' }, { status: 400 });
+    }
+
+    const summaryLines = [];
+
+    for (let i = 0; i < validatedItems.length; i++) {
+      const { product, qty, color } = validatedItems[i];
+      const itemRef = validatedItems.length > 1 ? `${reference}-${i + 1}` : reference;
 
       await supabaseAdmin.from('orders').insert({
         paystack_reference: itemRef,
@@ -62,6 +75,7 @@ export async function POST(req) {
         customer_email: email,
         customer_phone: phone,
         delivery_address: address,
+        status: 'paid',
       });
 
       const newStock = Math.max(0, (product.stock_quantity || 0) - qty);
