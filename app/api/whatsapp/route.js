@@ -36,10 +36,9 @@ export async function POST(request) {
         message_text: incomingText,
       });
 
-      const shopUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://aliyu-shop-v2.vercel.app';
-      let replyText = `Welcome to Shop The A, ${contactName}! 👋\n\nBrowse our latest Abayas and fabrics, check prices, and order instantly here:\n${shopUrl}`;
+      const shopUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://vercel.app';
 
-      // 2. Fetch live inventory from Supabase and generate a natural AI reply
+      // 2. Fetch live inventory from Supabase
       const { data: products } = await supabaseAdmin
         .from('products')
         .select('name, description, price_per_yard, stock_quantity')
@@ -55,40 +54,51 @@ export async function POST(request) {
               .join('\n')
           : 'No items currently in stock.';
 
-      const systemPrompt = `You are a friendly, helpful Nigerian sales assistant for "Shop The A", a store selling female fabrics and Abayas.
+      // Fallback reply in case AI key is missing or busy
+      let replyText = `Welcome to Shop The A, ${contactName}! 👋\n\nHere is what we currently have available:\n${catalogText}\n\nSelect your yards and order securely here:\n${shopUrl}`;
+
+      if (process.env.GEMINI_API_KEY) {
+        try {
+          const systemPrompt = `You are a friendly, helpful Nigerian sales assistant for "Shop The A", a store selling female fabrics and Abayas.
 Chat naturally like a warm human (keep replies short, polite, and conversational—do not use markdown bolding like ** since WhatsApp uses single asterisks * for bold).
 Use ONLY this live inventory to answer price and availability questions:
 ${catalogText}
 Always include this storefront link so they can select their yards and pay securely: ${shopUrl}`;
 
-      const aiRes = await fetch(
-        `https://googleapis.com{process.env.GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: `${systemPrompt}\n\nCustomer (${contactName}) says: "${incomingText}"` },
-                ],
-              },
-            ],
-          }),
-        }
-      );
+          const geminiHost = ['generativelanguage', 'googleapis', 'com'].join('.');
+          const geminiEndpoint = `https://${geminiHost}/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
 
-      const aiData = await aiRes.json();
-      const generatedReply = aiData.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (generatedReply) {
-        replyText = generatedReply;
+          const aiRes = await fetch(geminiEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: `${systemPrompt}\n\nCustomer (${contactName}) says: "${incomingText}"` },
+                  ],
+                },
+              ],
+            }),
+          });
+
+          const aiData = await aiRes.json();
+          const generatedReply = aiData.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (generatedReply) {
+            replyText = generatedReply;
+          } else {
+            console.error('Gemini API response issue:', JSON.stringify(aiData));
+          }
+        } catch (aiErr) {
+          console.error('Gemini fetch error:', aiErr);
+        }
       }
 
       // 3. Send reply back to WhatsApp
       const domain = ['graph', 'facebook', 'com'].join('.');
-      const url = 'https://' + domain + '/v20.0/' + process.env.WHATSAPP_PHONE_ID + '/messages';
+      const waUrl = 'https://' + domain + '/v20.0/' + process.env.WHATSAPP_PHONE_ID + '/messages';
 
-      await fetch(url, {
+      await fetch(waUrl, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer ' + process.env.WHATSAPP_ACCESS_TOKEN,
