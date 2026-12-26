@@ -8,7 +8,7 @@ const supabaseAdmin = createClient(
 
 export async function POST(req) {
   try {
-    const { reference, productId, yards, email } = await req.json();
+    const { reference, productId, yards, email, selectedColor, deliveryLocation, shippingFee } = await req.json();
 
     if (!reference || !productId || !yards || !email) {
       return NextResponse.json({ error: 'Missing order details' }, { status: 400 });
@@ -70,7 +70,9 @@ export async function POST(req) {
               <p>We have received your payment. Here are your order details:</p>
               <ul style="line-height: 1.8;">
                 <li><strong>Product:</strong> ${product.name}</li>
-                <li><strong>Quantity:</strong> ${qtyPurchased} yard(s)</li>
+                ${selectedColor ? `<li><strong>Color:</strong> ${selectedColor}</li>` : ''}
+                <li><strong>Quantity:</strong> ${qtyPurchased} piece(s)</li>
+                <li><strong>Delivery:</strong> ${deliveryLocation || 'Kano (Free)'} (₦${Number(shippingFee || 0).toLocaleString()})</li>
                 <li><strong>Total Paid:</strong> ₦${totalPaid}</li>
                 <li><strong>Reference:</strong> ${reference}</li>
               </ul>
