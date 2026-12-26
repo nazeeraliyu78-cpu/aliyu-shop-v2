@@ -7,14 +7,22 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
+const OUTSIDE_KANO_FEE = 3500;
+
 export default function Storefront() {
   const [products, setProducts] = useState([]);
   const [email, setEmail] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [quantities, setQuantities] = useState({});
+  const [selectedColors, setSelectedColors] = useState({});
+  const [activeProduct, setActiveProduct] = useState(null);
+  const [activeImage, setActiveImage] = useState('');
+  const [deliveryZone, setDeliveryZone] = useState('kano');
   const [processing, setProcessing] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [horizontalView, setHorizontalView] = useState(true);
+
+  const shippingFee = deliveryZone === 'kano' ? 0 : OUTSIDE_KANO_FEE;
 
   async function loadProducts() {
     const { data } = await supabase
@@ -26,10 +34,15 @@ export default function Storefront() {
     if (data) {
       setProducts(data);
       const initialQty = {};
+      const initialColors = {};
       data.forEach((item) => {
         initialQty[item.id] = 1;
+        if (Array.isArray(item.colors) && item.colors.length > 0) {
+          initialColors[item.id] = item.colors[0];
+        }
       });
       setQuantities((prev) => ({ ...initialQty, ...prev }));
+      setSelectedColors((prev) => ({ ...initialColors, ...prev }));
     }
   }
 
@@ -48,6 +61,11 @@ export default function Storefront() {
     setQuantities((prev) => ({ ...prev, [productId]: validQty }));
   };
 
+  const openProductModal = (product) => {
+    setActiveProduct(product);
+    setActiveImage(product.image_url || '');
+  };
+
   const handlePay = (product) => {
     if (!email || !email.includes('@')) {
       alert('Please enter a valid email address at the top first so we can send your receipt.');
@@ -60,7 +78,9 @@ export default function Storefront() {
 
     const selectedQty = quantities[product.id] || 1;
     const pricePerItem = Number(product.price_per_yard) || 0;
-    const totalAmount = pricePerItem * selectedQty;
+    const totalAmount = pricePerItem * selectedQty + shippingFee;
+    const chosenColor = selectedColors[product.id] || '';
+    const locationLabel = deliveryZone === 'kano' ? 'Within Kano (Free Shipping)' : 'Outside Kano (Nationwide)';
 
     const handler = window.PaystackPop.setup({
       key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY,
@@ -70,7 +90,9 @@ export default function Storefront() {
       metadata: {
         custom_fields: [
           { display_name: 'Product', variable_name: 'product', value: product.name },
+          { display_name: 'Color', variable_name: 'color', value: chosenColor || 'Standard' },
           { display_name: 'Quantity', variable_name: 'quantity', value: String(selectedQty) },
+          { display_name: 'Delivery', variable_name: 'delivery', value: locationLabel },
         ],
       },
       callback: function (response) {
@@ -83,11 +105,15 @@ export default function Storefront() {
             productId: product.id,
             yards: selectedQty,
             email: email,
+            selectedColor: chosenColor,
+            deliveryLocation: locationLabel,
+            shippingFee: shippingFee,
           }),
         })
           .then((res) => res.json())
           .then(() => {
             alert(`Payment successful! Receipt sent to ${email}. Reference: ${response.reference}`);
+            setActiveProduct(null);
             loadProducts();
           })
           .catch(() => {
@@ -119,7 +145,6 @@ export default function Storefront() {
   const inputBg = darkMode ? '#27272a' : '#ffffff';
   const promoBg = darkMode ? '#052e16' : '#f0fdf4';
   const promoText = darkMode ? '#4ade80' : '#15803d';
-
   return (
     <div style={{ minHeight: '100vh', backgroundColor: pageBg, color: textPrimary, transition: 'all 0.2s', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 20, backgroundColor: headerBg, borderBottom: `1px solid ${cardBorder}`, padding: '10px 12px' }}>
@@ -127,10 +152,10 @@ export default function Storefront() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ background: '#fb7701', color: '#fff', fontWeight: '900', padding: '4px 8px', borderRadius: '6px', fontSize: '14px', letterSpacing: '-0.5px' }}>
-                SA
+                STA
               </span>
               <h1 style={{ margin: 0, fontSize: '19px', fontWeight: '800', letterSpacing: '-0.4px' }}>
-                Shop The A 
+                Shop The A
               </h1>
             </div>
 
@@ -147,9 +172,6 @@ export default function Storefront() {
                   fontWeight: '700',
                   fontSize: '12px',
                   cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
                 }}
               >
                 {horizontalView ? '▤ Vertical' : '⊞ Horizontal'}
@@ -180,44 +202,56 @@ export default function Storefront() {
               placeholder="Search Abayas, Kimonos, Veils..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                flex: 1,
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                color: textPrimary,
-                fontSize: '14px',
-              }}
+              style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', color: textPrimary, fontSize: '14px' }}
             />
             <span style={{ background: darkMode ? '#fb7701' : '#111111', color: '#fff', borderRadius: '999px', padding: '6px 14px', fontSize: '13px', fontWeight: 'bold' }}>
               🔍
             </span>
           </div>
 
-          <input
-            type="email"
-            placeholder="📧 Enter email for instant payment receipt..."
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={{
-              padding: '8px 12px',
-              width: '100%',
-              borderRadius: '8px',
-              border: `1px solid ${btnBorder}`,
-              backgroundColor: controlBg,
-              color: textPrimary,
-              fontSize: '13px',
-              boxSizing: 'border-box',
-            }}
-          />
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <input
+              type="email"
+              placeholder="📧 Enter email for receipt..."
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={{
+                flex: '1 1 180px',
+                padding: '8px 10px',
+                borderRadius: '8px',
+                border: `1px solid ${btnBorder}`,
+                backgroundColor: controlBg,
+                color: textPrimary,
+                fontSize: '13px',
+                boxSizing: 'border-box',
+              }}
+            />
+
+            <select
+              value={deliveryZone}
+              onChange={(e) => setDeliveryZone(e.target.value)}
+              style={{
+                flex: '1 1 170px',
+                padding: '8px 10px',
+                borderRadius: '8px',
+                border: `1px solid ${deliveryZone === 'kano' ? '#22c55e' : '#fb7701'}`,
+                backgroundColor: controlBg,
+                color: textPrimary,
+                fontSize: '12px',
+                fontWeight: '700',
+              }}
+            >
+              <option value="kano">🚚 Within Kano — FREE</option>
+              <option value="outside">✈️ Outside Kano — +₦{OUTSIDE_KANO_FEE.toLocaleString()}</option>
+            </select>
+          </div>
         </div>
       </div>
 
       <div style={{ backgroundColor: promoBg, color: promoText, padding: '7px 12px', fontSize: '12px', fontWeight: '600', borderBottom: `1px solid ${cardBorder}` }}>
         <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', justifyContent: 'space-around', flexWrap: 'wrap', gap: '8px' }}>
-          <span>✓ Premium quality Abayas</span>
-          <span>✓ Secure Paystack checkout</span>
-          <span>✓ Instant email receipt</span>
+          <span>{deliveryZone === 'kano' ? '🎉 FREE Delivery in Kano' : `📦 Nationwide Shipping: ₦${OUTSIDE_KANO_FEE.toLocaleString()}`}</span>
+          <span>✓ Tap any item to view colors</span>
         </div>
       </div>
 
@@ -228,205 +262,137 @@ export default function Storefront() {
           </div>
         )}
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: horizontalView ? 'repeat(2, minmax(0, 1fr))' : '1fr',
-            gap: horizontalView ? '8px' : '14px',
-          }}
-        >
-
+        <div style={{ display: 'grid', gridTemplateColumns: horizontalView ? 'repeat(2, minmax(0, 1fr))' : '1fr', gap: horizontalView ? '8px' : '14px' }}>
           {filteredProducts.map((item) => {
             const selectedQty = quantities[item.id] || 1;
             const pricePerItem = Number(item.price_per_yard) || 0;
-            const totalPrice = pricePerItem * selectedQty;
+            const totalPrice = pricePerItem * selectedQty + shippingFee;
             const isLowStock = item.stock_quantity <= 10;
+            const hasColors = Array.isArray(item.colors) && item.colors.length > 0;
 
             return (
-              <div
-                key={item.id}
-                style={{
-                  background: cardBg,
-                  borderRadius: '8px',
-                  overflow: 'hidden',
-                  border: `1px solid ${cardBorder}`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
+              <div key={item.id} style={{ background: cardBg, borderRadius: '8px', overflow: 'hidden', border: `1px solid ${cardBorder}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <div onClick={() => openProductModal(item)} style={{ cursor: 'pointer' }}>
                   {item.image_url && (
                     <div style={{ position: 'relative', width: '100%', height: horizontalView ? '170px' : '240px', backgroundColor: controlBg }}>
-                      <img
-                        src={item.image_url}
-                        alt={item.name}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                      />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: '6px',
-                          left: '6px',
-                          background: 'rgba(0,0,0,0.72)',
-                          color: '#fff',
-                          fontSize: '10px',
-                          fontWeight: '700',
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                        }}
-                      >
+                      <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <span style={{ position: 'absolute', bottom: '6px', left: '6px', background: 'rgba(0,0,0,0.72)', color: '#fff', fontSize: '10px', fontWeight: '700', padding: '2px 6px', borderRadius: '4px' }}>
                         {item.stock_quantity} left
                       </span>
+                      {hasColors && (
+                        <span style={{ position: 'absolute', top: '6px', right: '6px', background: '#fb7701', color: '#fff', fontSize: '10px', fontWeight: '800', padding: '2px 6px', borderRadius: '999px' }}>
+                          🎨 {item.colors.length} Colors
+                        </span>
+                      )}
                     </div>
                   )}
 
                   <div style={{ padding: horizontalView ? '8px' : '14px' }}>
-                    <h3
-                      style={{
-                        margin: '0 0 4px',
-                        color: textPrimary,
-                        fontSize: horizontalView ? '13px' : '17px',
-                        fontWeight: '600',
-                        whiteSpace: horizontalView ? 'nowrap' : 'normal',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
+                    <h3 style={{ margin: '0 0 4px', color: textPrimary, fontSize: horizontalView ? '13px' : '17px', fontWeight: '600', whiteSpace: horizontalView ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {item.name}
                     </h3>
-
-                    {item.description && (
-                      <p
-                        style={{
-                          color: textSecondary,
-                          fontSize: horizontalView ? '11px' : '13px',
-                          margin: '0 0 6px',
-                          whiteSpace: horizontalView ? 'nowrap' : 'normal',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {item.description}
-                      </p>
-                    )}
-
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '4px' }}>
                       <span style={{ color: textPrimary, fontSize: horizontalView ? '16px' : '20px', fontWeight: '900' }}>
                         ₦{pricePerItem.toLocaleString()}
                       </span>
                       <span style={{ color: textSecondary, fontSize: '11px' }}>/ 1</span>
                     </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginBottom: '8px' }}>
-                      <span style={{ color: '#fb7701', fontSize: '11px', fontWeight: '800' }}>
-                        {isLowStock ? `🔥 ONLY ${item.stock_quantity} LEFT` : `✓ In Stock (${item.stock_quantity})`}
-                      </span>
-                      <span style={{ background: '#7c3aed', color: '#fff', fontSize: '9px', fontWeight: '700', padding: '1px 5px', borderRadius: '3px' }}>
-                        Top Pick
-                      </span>
-                    </div>
+                    <span style={{ color: '#fb7701', fontSize: '11px', fontWeight: '800' }}>
+                      {isLowStock ? `🔥 ONLY ${item.stock_quantity} LEFT` : `✓ In Stock (${item.stock_quantity})`}
+                    </span>
                   </div>
                 </div>
 
                 <div style={{ padding: horizontalView ? '0 8px 8px' : '0 14px 14px' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: '8px',
-                      background: controlBg,
-                      padding: horizontalView ? '4px 6px' : '6px 10px',
-                      borderRadius: '6px',
-                    }}
-                  >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', background: controlBg, padding: horizontalView ? '4px 6px' : '6px 10px', borderRadius: '6px' }}>
                     <span style={{ fontSize: horizontalView ? '11px' : '13px', fontWeight: '700' }}>Qty:</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item.id, selectedQty - 1, item.stock_quantity)}
-                        style={{
-                          width: horizontalView ? '24px' : '30px',
-                          height: horizontalView ? '24px' : '30px',
-                          borderRadius: '4px',
-                          border: `1px solid ${btnBorder}`,
-                          background: btnBg,
-                          color: textPrimary,
-                          fontWeight: 'bold',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        -
-                      </button>
-                      <input
-                        type="number"
-                        min="1"
-                        max={item.stock_quantity}
-                        value={selectedQty}
-                        onChange={(e) => updateQty(item.id, e.target.value, item.stock_quantity)}
-                        style={{
-                          width: horizontalView ? '32px' : '44px',
-                          textAlign: 'center',
-                          fontWeight: 'bold',
-                          fontSize: horizontalView ? '12px' : '14px',
-                          padding: '2px',
-                          borderRadius: '4px',
-                          border: `1px solid ${btnBorder}`,
-                          background: btnBg,
-                          color: textPrimary,
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item.id, selectedQty + 1, item.stock_quantity)}
-                        style={{
-                          width: horizontalView ? '24px' : '30px',
-                          height: horizontalView ? '24px' : '30px',
-                          borderRadius: '4px',
-                          border: `1px solid ${btnBorder}`,
-                          background: btnBg,
-                          color: textPrimary,
-                          fontWeight: 'bold',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        +
-                      </button>
+                      <button type="button" onClick={() => updateQty(item.id, selectedQty - 1, item.stock_quantity)} style={{ width: horizontalView ? '24px' : '30px', height: horizontalView ? '24px' : '30px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}>-</button>
+                      <span style={{ minWidth: '24px', textAlign: 'center', fontWeight: 'bold', fontSize: '13px' }}>{selectedQty}</span>
+                      <button type="button" onClick={() => updateQty(item.id, selectedQty + 1, item.stock_quantity)} style={{ width: horizontalView ? '24px' : '30px', height: horizontalView ? '24px' : '30px', borderRadius: '4px', border: `1px solid ${btnBorder}`, background: btnBg, color: textPrimary, fontWeight: 'bold', cursor: 'pointer' }}>+</button>
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => handlePay(item)}
-                    disabled={processing}
-                    style={{
-                      width: '100%',
-                      padding: horizontalView ? '8px 6px' : '12px',
-                      background: '#fb7701',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '999px',
-                      cursor: 'pointer',
-                      fontWeight: '800',
-                      fontSize: horizontalView ? '12px' : '15px',
-                    }}
-                  >
-                    Buy {selectedQty} — ₦{totalPrice.toLocaleString()}
+                  <button onClick={() => handlePay(item)} disabled={processing} style={{ width: '100%', padding: horizontalView ? '8px 6px' : '12px', background: '#fb7701', color: '#fff', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '800', fontSize: horizontalView ? '12px' : '15px' }}>
+                    Buy — ₦{totalPrice.toLocaleString()}
                   </button>
                 </div>
               </div>
             );
           })}
         </div>
-
-        {filteredProducts.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '40px 20px', color: textSecondary }}>
-            No items found matching "{searchQuery}".
-          </div>
-        )}
       </div>
+
+      {activeProduct && (
+        <div onClick={() => setActiveProduct(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: cardBg, color: textPrimary, width: '100%', maxWidth: '460px', borderRadius: '14px', overflow: 'hidden', maxHeight: '90vh', overflowY: 'auto', border: `1px solid ${cardBorder}` }}>
+            <div style={{ position: 'relative', height: '270px', background: controlBg }}>
+              <img src={activeImage || activeProduct.image_url} alt={activeProduct.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <button onClick={() => setActiveProduct(null)} style={{ position: 'absolute', top: '10px', right: '10px', background: 'rgba(0,0,0,0.7)', color: '#fff', border: 'none', borderRadius: '50%', width: '32px', height: '32px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer' }}>✕</button>
+            </div>
+
+            <div style={{ padding: '16px' }}>
+              {/* Extra Images Thumbnails */}
+              {Array.isArray(activeProduct.extra_images) && activeProduct.extra_images.length > 0 && (
+                <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginBottom: '12px' }}>
+                  {[activeProduct.image_url, ...activeProduct.extra_images].filter(Boolean).map((imgUrl, idx) => (
+                    <img key={idx} src={imgUrl} onClick={() => setActiveImage(imgUrl)} style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '6px', cursor: 'pointer', border: activeImage === imgUrl ? '2px solid #fb7701' : `1px solid ${btnBorder}` }} />
+                  ))}
+                </div>
+              )}
+
+              <h2 style={{ margin: '0 0 6px', fontSize: '19px', fontWeight: '800' }}>{activeProduct.name}</h2>
+              <p style={{ margin: '0 0 10px', color: textSecondary, fontSize: '13px' }}>{activeProduct.description}</p>
+              <div style={{ fontSize: '22px', fontWeight: '900', marginBottom: '12px' }}>
+                ₦{Number(activeProduct.price_per_yard).toLocaleString()} <span style={{ fontSize: '12px', color: textSecondary, fontWeight: 'normal' }}>/ 1</span>
+              </div>
+
+              {/* Color Swatch Selector */}
+              {Array.isArray(activeProduct.colors) && activeProduct.colors.length > 0 && (
+                <div style={{ marginBottom: '14px' }}>
+                  <div style={{ fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
+                    Select Color: <span style={{ color: '#fb7701' }}>{selectedColors[activeProduct.id]}</span>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {activeProduct.colors.map((color) => {
+                      const isSelected = selectedColors[activeProduct.id] === color;
+                      return (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => setSelectedColors((prev) => ({ ...prev, [activeProduct.id]: color }))}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '999px',
+                            border: isSelected ? '2px solid #fb7701' : `1px solid ${btnBorder}`,
+                            background: isSelected ? '#fb7701' : controlBg,
+                            color: isSelected ? '#fff' : textPrimary,
+                            fontSize: '12px',
+                            fontWeight: '700',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {color}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ background: controlBg, padding: '10px', borderRadius: '8px', fontSize: '12px', marginBottom: '14px' }}>
+                <div><strong>Delivery:</strong> {deliveryZone === 'kano' ? 'Within Kano (FREE)' : `Outside Kano (+₦${OUTSIDE_KANO_FEE.toLocaleString()})`}</div>
+                <div><strong>Quantity:</strong> {quantities[activeProduct.id] || 1}</div>
+              </div>
+
+              <button onClick={() => handlePay(activeProduct)} disabled={processing} style={{ width: '100%', padding: '13px', background: '#fb7701', color: '#fff', border: 'none', borderRadius: '999px', fontWeight: '800', fontSize: '15px', cursor: 'pointer' }}>
+                Pay Now — ₦{(Number(activeProduct.price_per_yard) * (quantities[activeProduct.id] || 1) + shippingFee).toLocaleString()}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
 
