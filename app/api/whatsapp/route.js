@@ -37,6 +37,7 @@ export async function POST(request) {
       });
 
       const shopUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://vercel.app';
+      let replyText = `Hello ${contactName}! 👋 Welcome to Shop The A. How are you doing today? You can browse our store anytime here: ${shopUrl}`;
 
       // 2. Fetch live inventory from Supabase
       const { data: products } = await supabaseAdmin
@@ -54,43 +55,47 @@ export async function POST(request) {
               .join('\n')
           : 'No items currently in stock.';
 
-      // Fallback reply in case AI key is missing or busy
-      let replyText = `Welcome to Shop The A, ${contactName}! 👋\n\nHere is what we currently have available:\n${catalogText}\n\nSelect your yards and order securely here:\n${shopUrl}`;
-
       if (process.env.GEMINI_API_KEY) {
-        try {
-          const systemPrompt = `You are a friendly, helpful Nigerian sales assistant for "Shop The A", a store selling female fabrics and Abayas.
-Chat naturally like a warm human (keep replies short, polite, and conversational—do not use markdown bolding like ** since WhatsApp uses single asterisks * for bold).
-Use ONLY this live inventory to answer price and availability questions:
+        const systemPrompt = `You are a warm, smart, natural-sounding human assistant for "Shop The A" in Nigeria (a store that sells female fabrics and Abayas).
+Do not use double asterisks (**) for bold since WhatsApp uses single asterisks (*) for bold.
+Follow these exact rules depending on what the user says:
+1. GREETINGS (e.g., "Hi", "Hello", "Hey", "Salam", "Good morning"): Exchange warm, friendly greetings like a real person, welcome them to Shop The A, and share the store link (${shopUrl}) in case they want to look around. Do NOT dump the full price list unless they ask for it.
+2. SHOPPING / PRODUCT QUESTIONS: If they ask about fabrics, Abayas, prices, or availability, answer accurately using ONLY this live inventory:
 ${catalogText}
-Always include this storefront link so they can select their yards and pay securely: ${shopUrl}`;
+Include the storefront link (${shopUrl}) so they can select their yards and pay securely.
+3. GENERAL / NON-MARKETING CHAT: If they ask anything unrelated to shopping (general questions, casual chat, advice, jokes, etc.), respond naturally, helpfully, and conversationally like a real human friend. Do NOT force sales pitches or product links into unrelated topics.
+Keep all replies concise, warm, and natural.`;
 
-          const geminiHost = ['generativelanguage', 'googleapis', 'com'].join('.');
-          const geminiEndpoint = `https://${geminiHost}/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
+        const geminiHost = ['generativelanguage', 'googleapis', 'com'].join('.');
+        const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
-          const aiRes = await fetch(geminiEndpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: `${systemPrompt}\n\nCustomer (${contactName}) says: "${incomingText}"` },
-                  ],
-                },
-              ],
-            }),
-          });
+        for (const modelName of modelsToTry) {
+          try {
+            const geminiEndpoint = `https://${geminiHost}/v1beta/models/${modelName}:generateContent?key=${process.env.GEMINI_API_KEY}`;
+            const aiRes = await fetch(geminiEndpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      { text: `${systemPrompt}\n\nUser (${contactName}) says: "${incomingText}"` },
+                    ],
+                  },
+                ],
+              }),
+            });
 
-          const aiData = await aiRes.json();
-          const generatedReply = aiData.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (generatedReply) {
-            replyText = generatedReply;
-          } else {
-            console.error('Gemini API response issue:', JSON.stringify(aiData));
+            const aiData = await aiRes.json();
+            const generatedReply = aiData.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (generatedReply) {
+              replyText = generatedReply;
+              break;
+            }
+            console.error(`Gemini (${modelName}) issue:`, JSON.stringify(aiData));
+          } catch (aiErr) {
+            console.error(`Gemini (${modelName}) fetch error:`, aiErr);
           }
-        } catch (aiErr) {
-          console.error('Gemini fetch error:', aiErr);
         }
       }
 
