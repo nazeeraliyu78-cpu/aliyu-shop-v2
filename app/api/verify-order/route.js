@@ -8,12 +8,32 @@ const supabaseAdmin = createClient(
 
 export async function POST(req) {
   try {
-    const { reference, productId, yards, email, selectedColor, deliveryLocation, shippingFee } = await req.json();
+    const {
+      reference,
+      productId,
+      yards,
+      email,
+      customerName,
+      phone,
+      address,
+    } = await req.json();
 
-    if (!reference || !productId || !yards || !email) {
-      return NextResponse.json({ error: 'Missing order details' }, { status: 400 });
+    if (!reference || !productId || !yards || !email || !customerName || !phone || !address) {
+      return NextResponse.json({ error: 'Missing order or delivery details' }, { status: 400 });
     }
 
+    // 0. Duplicate Protection: Check if this reference was already processed
+    const { data: existingOrder } = await supabaseAdmin
+      .from('orders')
+      .select('id')
+      .eq('paystack_reference', reference)
+      .maybeSingle();
+
+    if (existingOrder) {
+      return NextResponse.json({ success: true, alreadyProcessed: true });
+    }
+
+    // 1. Verify payment directly with Paystack
     const paystackHost = ['api', 'paystack', 'co'].join('.');
     const paystackRes = await fetch(
       `https://${paystackHost}/transaction/verify/${encodeURIComponent(reference)}`,
@@ -29,6 +49,7 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Payment verification failed' }, { status: 400 });
     }
 
+    // 2. Fetch product and subtract purchased yards in Supabase
     const { data: product, error: fetchError } = await supabaseAdmin
       .from('products')
       .select('*')
@@ -40,8 +61,30 @@ export async function POST(req) {
     }
 
     const qtyPurchased = Number(yards);
-    const newStock = Math.max(0, (product.stock_quantity || 0) - qtyPurchased);
+    const amountPaidNaira = paystackData.data.amount / 100;
 
+    // 3. Save the order record FIRST (UNIQUE constraint blocks duplicate race conditions)
+    const { error: orderInsertError } = await supabaseAdmin.from('orders').insert({
+      paystack_reference: reference,
+      product_id: productId,
+      product_name: product.name,
+      yards: qtyPurchased,
+      amount_paid: amountPaidNaira,
+      customer_name: customerName,
+      customer_email: email,
+      customer_phone: phone,
+      delivery_address: address,
+    });
+
+    if (orderInsertError) {
+      if (orderInsertError.code === '23505') {
+        return NextResponse.json({ success: true, alreadyProcessed: true });
+      }
+      throw orderInsertError;
+    }
+
+    // 4. Deduct stock now that the order is safely recorded
+    const newStock = Math.max(0, (product.stock_quantity || 0) - qtyPurchased);
     await supabaseAdmin
       .from('products')
       .update({
@@ -50,7 +93,8 @@ export async function POST(req) {
       })
       .eq('id', productId);
 
-    const totalPaid = (paystackData.data.amount / 100).toLocaleString();
+    // 5. Send automatic receipt email via Resend
+    const totalPaid = amountPaidNaira.toLocaleString();
     const resendHost = ['api', 'resend', 'com'].join('.');
 
     if (process.env.RESEND_API_KEY) {
@@ -61,22 +105,22 @@ export async function POST(req) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'Shop The A <onboarding@resend.dev>',
+          from: 'Aliyu Shop <onboarding@resend.dev>',
           to: [email],
-          subject: `Payment Received - Shop The A (Ref: ${reference})`,
+          subject: `Payment Received - Aliyu Shop (Ref: ${reference})`,
           html: `
             <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 8px;">
-              <h2 style="color: #111;">Thank you for your order at Shop The A!</h2>
-              <p>We have received your payment. Here are your order details:</p>
+              <h2 style="color: #111;">Thank you for your order, ${customerName}!</h2>
+              <p>We have received your payment. Here are your order and delivery details:</p>
               <ul style="line-height: 1.8;">
                 <li><strong>Product:</strong> ${product.name}</li>
-                ${selectedColor ? `<li><strong>Color:</strong> ${selectedColor}</li>` : ''}
-                <li><strong>Quantity:</strong> ${qtyPurchased} piece(s)</li>
-                <li><strong>Delivery:</strong> ${deliveryLocation || 'Kano (Free)'} (₦${Number(shippingFee || 0).toLocaleString()})</li>
-                <li><strong>Total Paid:</strong> ₦${totalPaid}</li>
+                <li><strong>Quantity:</strong> ${qtyPurchased} yard(s)</li>
+                <li><strong>Total Paid:</strong> N${totalPaid}</li>
+                <li><strong>Phone:</strong> ${phone}</li>
+                <li><strong>Delivery Address:</strong> ${address}</li>
                 <li><strong>Reference:</strong> ${reference}</li>
               </ul>
-              <p>We will process your order shortly. Thank you for shopping with us!</p>
+              <p>We will contact you shortly to arrange delivery. Thank you for shopping with us!</p>
             </div>
           `,
         }),
