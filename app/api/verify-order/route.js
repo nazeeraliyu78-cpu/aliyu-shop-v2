@@ -8,95 +8,72 @@ const supabaseAdmin = createClient(
 
 export async function POST(req) {
   try {
-    const {
-      reference,
-      productId,
-      yards,
-      email,
-      customerName,
-      phone,
-      address,
-    } = await req.json();
+    const { reference, items, email, customerName, phone, address } = await req.json();
 
-    if (!reference || !productId || !yards || !email || !customerName || !phone || !address) {
+    if (!reference || !items?.length || !email || !customerName || !phone || !address) {
       return NextResponse.json({ error: 'Missing order or delivery details' }, { status: 400 });
     }
 
-    // 0. Duplicate Protection: Check if this reference was already processed
     const { data: existingOrder } = await supabaseAdmin
       .from('orders')
       .select('id')
-      .eq('paystack_reference', reference)
-      .maybeSingle();
+      .ilike('paystack_reference', `${reference}%`)
+      .limit(1);
 
-    if (existingOrder) {
+    if (existingOrder && existingOrder.length > 0) {
       return NextResponse.json({ success: true, alreadyProcessed: true });
     }
 
-    // 1. Verify payment directly with Paystack
     const paystackHost = ['api', 'paystack', 'co'].join('.');
     const paystackRes = await fetch(
       `https://${paystackHost}/transaction/verify/${encodeURIComponent(reference)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-        },
-      }
+      { headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` } }
     );
     const paystackData = await paystackRes.json();
 
     if (!paystackData.status || paystackData.data.status !== 'success') {
       return NextResponse.json({ error: 'Payment verification failed' }, { status: 400 });
     }
+    const totalPaidNaira = paystackData.data.amount / 100;
+    const summaryLines = [];
 
-    // 2. Fetch product and subtract purchased yards in Supabase
-    const { data: product, error: fetchError } = await supabaseAdmin
-      .from('products')
-      .select('*')
-      .eq('id', productId)
-      .single();
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const { data: product } = await supabaseAdmin
+        .from('products')
+        .select('*')
+        .eq('id', item.productId)
+        .single();
 
-    if (fetchError || !product) {
-      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+      if (!product) continue;
+
+      const qty = Number(item.yards) || 1;
+      const color = item.color || 'Default';
+      const itemRef = items.length > 1 ? `${reference}-${i + 1}` : reference;
+
+      await supabaseAdmin.from('orders').insert({
+        paystack_reference: itemRef,
+        product_id: product.id,
+        product_name: product.name,
+        selected_color: color,
+        yards: qty,
+        amount_paid: (Number(product.price_per_yard) || 0) * qty,
+        customer_name: customerName,
+        customer_email: email,
+        customer_phone: phone,
+        delivery_address: address,
+      });
+
+      const newStock = Math.max(0, (product.stock_quantity || 0) - qty);
+      await supabaseAdmin
+        .from('products')
+        .update({ stock_quantity: newStock, in_stock: newStock > 0 })
+        .eq('id', product.id);
+
+      summaryLines.push(`<li><strong>${product.name}</strong> (${color}) — ${qty} yard(s)</li>`);
     }
 
-    const qtyPurchased = Number(yards);
-    const amountPaidNaira = paystackData.data.amount / 100;
-
-    // 3. Save the order record FIRST (UNIQUE constraint blocks duplicate race conditions)
-    const { error: orderInsertError } = await supabaseAdmin.from('orders').insert({
-      paystack_reference: reference,
-      product_id: productId,
-      product_name: product.name,
-      yards: qtyPurchased,
-      amount_paid: amountPaidNaira,
-      customer_name: customerName,
-      customer_email: email,
-      customer_phone: phone,
-      delivery_address: address,
-    });
-
-    if (orderInsertError) {
-      if (orderInsertError.code === '23505') {
-        return NextResponse.json({ success: true, alreadyProcessed: true });
-      }
-      throw orderInsertError;
-    }
-
-    // 4. Deduct stock now that the order is safely recorded
-    const newStock = Math.max(0, (product.stock_quantity || 0) - qtyPurchased);
-    await supabaseAdmin
-      .from('products')
-      .update({
-        stock_quantity: newStock,
-        in_stock: newStock > 0,
-      })
-      .eq('id', productId);
-
-    // 5. Send automatic receipt email via Resend
-    const totalPaid = amountPaidNaira.toLocaleString();
     const resendHost = ['api', 'resend', 'com'].join('.');
-
     if (process.env.RESEND_API_KEY) {
       await fetch(`https://${resendHost}/emails`, {
         method: 'POST',
@@ -105,29 +82,15 @@ export async function POST(req) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'Aliyu Shop <onboarding@resend.dev>',
+          from: 'Shop The A <onboarding@resend.dev>',
           to: [email],
-          subject: `Payment Received - Aliyu Shop (Ref: ${reference})`,
-          html: `
-            <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 8px;">
-              <h2 style="color: #111;">Thank you for your order, ${customerName}!</h2>
-              <p>We have received your payment. Here are your order and delivery details:</p>
-              <ul style="line-height: 1.8;">
-                <li><strong>Product:</strong> ${product.name}</li>
-                <li><strong>Quantity:</strong> ${qtyPurchased} yard(s)</li>
-                <li><strong>Total Paid:</strong> N${totalPaid}</li>
-                <li><strong>Phone:</strong> ${phone}</li>
-                <li><strong>Delivery Address:</strong> ${address}</li>
-                <li><strong>Reference:</strong> ${reference}</li>
-              </ul>
-              <p>We will contact you shortly to arrange delivery. Thank you for shopping with us!</p>
-            </div>
-          `,
+          subject: `Order Confirmed - Shop The A (Ref: ${reference})`,
+          html: `<div style="font-family:sans-serif;max-width:500px;margin:0 auto;padding:20px;border:1px solid #eee;border-radius:8px;"><h2>Thank you, ${customerName}!</h2><p>Payment received: <strong>N${totalPaidNaira.toLocaleString()}</strong></p><ul>${summaryLines.join('')}</ul><p><strong>Phone:</strong> ${phone}<br/><strong>Address:</strong> ${address}<br/><strong>Ref:</strong> ${reference}</p></div>`,
         }),
       });
     }
 
-    return NextResponse.json({ success: true, newStock });
+    return NextResponse.json({ success: true });
   } catch (err) {
     console.error('Order verification error:', err);
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
