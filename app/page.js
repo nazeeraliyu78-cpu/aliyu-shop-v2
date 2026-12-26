@@ -107,6 +107,7 @@ export default function Storefront() {
     });
     handler.openIframe();
   };
+
   const filtered = products.filter((p) => {
     const q = search.toLowerCase();
     if (q && !p.name?.toLowerCase().includes(q) && !p.description?.toLowerCase().includes(q)) return false;
@@ -120,7 +121,6 @@ export default function Storefront() {
   const bg = darkMode ? '#09090b' : '#f4f4f6';
   const cardBg = darkMode ? '#18181b' : '#ffffff';
   const text = darkMode ? '#f4f4f5' : '#111111';
-
   return (
     <div style={{ minHeight: '100vh', backgroundColor: bg, color: text, fontFamily: 'sans-serif', paddingBottom: '78px' }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 20, background: cardBg, padding: '10px 12px', borderBottom: '1px solid #e5e7eb' }}>
@@ -177,6 +177,7 @@ export default function Storefront() {
           <span style={{ background: '#fb7701', padding: '5px 10px', borderRadius: '14px', fontSize: '11px', fontWeight: 'bold' }}>Bulk Saver</span>
         </div>
       </div>
+
       <div style={{ maxWidth: '820px', margin: '10px auto', padding: '0 10px' }}>
         <div style={{ fontSize: '15px', fontWeight: 'bold', margin: '6px 0 10px' }}>More to love</div>
         <div style={{ display: 'grid', gridTemplateColumns: viewMode === 'grid' ? 'repeat(2, 1fr)' : '1fr', gap: '10px' }}>
