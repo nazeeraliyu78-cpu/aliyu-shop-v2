@@ -176,7 +176,7 @@ export default function AdminOrdersPage() {
                       textTransform: 'uppercase',
                     }}
                   >
-                    {order.status}
+                    {order.status || 'paid'}
                   </span>
                 </div>
 
@@ -221,4 +221,3 @@ export default function AdminOrdersPage() {
     </div>
   );
 }
-
