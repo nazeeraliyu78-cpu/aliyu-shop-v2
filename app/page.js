@@ -37,11 +37,6 @@ export default function Storefront() {
     if (saved) {
       try { setProfile(JSON.parse(saved)); } catch {}
     }
-    const host = ['js', 'paystack', 'co'].join('.');
-    const script = document.createElement('script');
-    script.src = `https://${host}/v1/inline.js`;
-    script.async = true;
-    document.body.appendChild(script);
     loadProducts();
   }, []);
 
@@ -94,20 +89,24 @@ export default function Storefront() {
             address: profile.address.trim(),
           }),
         })
-          .then((r) => r.json())
-          .then(() => {
+          .then(async (r) => {
+            const data = await r.json();
+            if (!r.ok || !data.success) {
+              throw new Error(data.error || 'Verification failed');
+            }
             alert(`Order confirmed! Receipt sent to ${profile.email}. Ref: ${response.reference}`);
             setCart([]);
             setCartOpen(false);
             loadProducts();
           })
-          .catch(() => alert('Payment received! Ref: ' + response.reference))
+          .catch(() =>
+            alert(`Payment received (Ref: ${response.reference}), but order sync failed. Please contact us on WhatsApp with your reference.`)
+          )
           .finally(() => setProcessing(false));
       },
     });
     handler.openIframe();
   };
-
   const filtered = products.filter((p) => {
     const q = search.toLowerCase();
     if (q && !p.name?.toLowerCase().includes(q) && !p.description?.toLowerCase().includes(q)) return false;
@@ -178,7 +177,6 @@ export default function Storefront() {
           <span style={{ background: '#fb7701', padding: '5px 10px', borderRadius: '14px', fontSize: '11px', fontWeight: 'bold' }}>Bulk Saver</span>
         </div>
       </div>
-
       <div style={{ maxWidth: '820px', margin: '10px auto', padding: '0 10px' }}>
         <div style={{ fontSize: '15px', fontWeight: 'bold', margin: '6px 0 10px' }}>More to love</div>
         <div style={{ display: 'grid', gridTemplateColumns: viewMode === 'grid' ? 'repeat(2, 1fr)' : '1fr', gap: '10px' }}>
@@ -254,4 +252,3 @@ export default function Storefront() {
     </div>
   );
 }
-
